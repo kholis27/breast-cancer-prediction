@@ -40,73 +40,43 @@ valid = y.isin([0, 1])
 X = X.loc[valid]
 y = y.loc[valid].astype(int)
 
-@st.cache_resource
-def latih_model(X, y):
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y,
-        test_size=0.2,
-        random_state=42,
-        stratify=y
-    )
+# Membaca dataset
+df = pd.read_csv(
+    BASE_DIR / "dataset/breast_cancer_wisconsin.csv"
+)
 
-    model = make_pipeline(
-        SimpleImputer(strategy="median"),
-        GradientBoostingClassifier(random_state=42)
-    )
+# Membersihkan nama kolom
+df.columns = df.columns.str.strip()
 
-    model.fit(X_train, y_train)
+# Membaca fitur
+X = df[fitur].apply(pd.to_numeric, errors="coerce")
 
-    prediksi = model.predict(X_test)
-    probabilitas = model.predict_proba(X_test)[:, 1]
+# Membersihkan label diagnosis
+diagnosis = (
+    df["diagnosis"]
+    .astype(str)
+    .str.strip()
+    .str.lower()
+)
 
-    accuracy = accuracy_score(y_test, prediksi)
-    f1 = f1_score(y_test, prediksi)
-    auc = roc_auc_score(y_test, probabilitas)
+# Mengubah label menjadi angka
+y = diagnosis.map({
+    "benign": 0,
+    "malignant": 1,
+    "b": 0,
+    "m": 1,
+    "0": 0,
+    "1": 1,
+    "0.0": 0,
+    "1.0": 1
+})
 
-    return model, accuracy, f1, auc
+# Mengambil data yang valid
+valid = y.isin([0, 1])
+X = X.loc[valid]
+y = y.loc[valid].astype(int)
 
-model, accuracy, f1, auc = latih_model(X, y)
-
-st.title("🏥 Prediksi Tumor Payudara")
-
-st.sidebar.header("Informasi Model")
-st.sidebar.write("Gradient Boosting")
-st.sidebar.metric("Accuracy", f"{accuracy:.2%}")
-st.sidebar.metric("F1-Score", f"{f1:.2%}")
-st.sidebar.metric("ROC-AUC", f"{auc:.2%}")
-
-st.subheader("Input Karakteristik Tumor")
-
-nilai_input = {}
-kolom = st.columns(3)
-
-for i, nama in enumerate(fitur):
-    default = X[nama].median()
-
-    if pd.isna(default):
-        default = 0.0
-
-    with kolom[i % 3]:
-        nilai_input[nama] = st.number_input(
-            nama,
-            value=float(default),
-            format="%.5f"
-        )
-
-if st.button("Prediksi Tumor", type="primary"):
-    data = pd.DataFrame([nilai_input], columns=fitur)
-    hasil = int(model.predict(data)[0])
-
-    st.subheader("Hasil Prediksi")
-
-    if hasil == 1:
-        st.error("Malignant (Ganas)")
-    else:
-        st.success("Benign (Jinak)")
-
-    st.write(
-        f"Probabilitas kelas ganas: "
-        f"{model.predict_proba(data)[0, 1]:.2%}"
-    )
-
-st.caption("Demonstrasi akademik, bukan alat diagnosis medis.")
+# Validasi dataset
+if len(y) < 10:
+    st.error("Jumlah data valid terlalu sedikit.")
+    st.stop()
